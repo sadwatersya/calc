@@ -57,26 +57,7 @@
             100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }
         }
 
-        /* Кнопка настройки сетки */
-        #gridBtn {
-            position: absolute;
-            top: 15px; right: 85px;
-            width: 60px; height: 60px;
-            border-radius: 50%;
-            background-color: #FF9800;
-            color: white;
-            border: none;
-            font-size: 28px;
-            display: none; 
-            justify-content: center;
-            align-items: center;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
-            cursor: pointer;
-            z-index: 50;
-            -webkit-tap-highlight-color: transparent;
-        }
-        #gridBtn:active { transform: scale(0.95); }
-
+        /* Модальные окна */
         #inputModal, #saveModal, #confirmModal, #errorModal, #gridModal {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.6);
@@ -121,6 +102,25 @@
             width: 80%; max-width: 300px; text-align: center;
         }
 
+        /* Поля для сетки */
+        .grid-input-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+        .grid-input-row label {
+            font-size: 16px;
+            color: #333;
+            font-weight: bold;
+        }
+        .grid-input-row input {
+            width: 80px;
+            margin-bottom: 0;
+            padding: 8px;
+            font-size: 18px;
+        }
+
         /* Окно отладки */
         #debugBox {
             position: absolute;
@@ -136,24 +136,6 @@
             pointer-events: none;
             display: none;
         }
-
-        /* Сетка выбора размера */
-        .grid-options {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin-bottom: 15px;
-        }
-        .grid-options button {
-            padding: 15px 5px;
-            font-size: 18px;
-            background-color: #2196F3;
-            margin-bottom: 0;
-        }
-        .grid-options button.active {
-            background-color: #4CAF50;
-            box-shadow: 0 0 0 3px #2E7D32;
-        }
     </style>
 </head>
 <body>
@@ -163,11 +145,11 @@
 
     <canvas id="mainCanvas"></canvas>
 
-    <button id="gridBtn">⚙️</button>
     <button id="micBtn">🎤</button>
 
     <div id="debugBox"></div>
 
+    <!-- Модальное окно ввода КП -->
     <div id="inputModal">
         <div class="modal-content">
             <h3>Номер КП</h3>
@@ -177,6 +159,7 @@
         </div>
     </div>
 
+    <!-- Модальное окно сохранения -->
     <div id="saveModal">
         <div class="save-content">
             <button id="saveBtn">сохранить JPEG</button>
@@ -184,6 +167,7 @@
         </div>
     </div>
 
+    <!-- Модальное окно подтверждения -->
     <div id="confirmModal">
         <div class="modal-content">
             <h3>Уверены?</h3>
@@ -193,6 +177,7 @@
         </div>
     </div>
 
+    <!-- Модальное окно ошибки -->
     <div id="errorModal">
         <div class="modal-content">
             <h3 style="color: #d32f2f;">Ошибка</h3>
@@ -201,20 +186,20 @@
         </div>
     </div>
 
-    <!-- Модальное окно выбора сетки -->
+    <!-- Модальное окно выбора сетки (появляется после загрузки) -->
     <div id="gridModal">
         <div class="modal-content">
             <h3>Размер сетки</h3>
-            <div class="grid-options" id="gridOptions">
-                <button data-size="3">3x3</button>
-                <button data-size="4">4x4</button>
-                <button data-size="5">5x5</button>
-                <button data-size="6" class="active">6x6</button>
-                <button data-size="7">7x7</button>
-                <button data-size="8">8x8</button>
+            <div class="grid-input-row">
+                <label>Строк:</label>
+                <input type="number" id="inputRows" value="6" min="1" max="50">
             </div>
-            <button id="applyGridBtn">Применить</button>
-            <button id="cancelGridBtn" style="background-color: #9e9e9e;">Отмена</button>
+            <div class="grid-input-row">
+                <label>Столбцов:</label>
+                <input type="number" id="inputCols" value="6" min="1" max="50">
+            </div>
+            <div id="gridError" class="error-text" style="display:none;">Введите корректные числа</div>
+            <button id="applyGridBtn">Построить</button>
         </div>
     </div>
 
@@ -224,7 +209,6 @@
         const canvas = document.getElementById('mainCanvas');
         const ctx = canvas.getContext('2d');
         const micBtn = document.getElementById('micBtn');
-        const gridBtn = document.getElementById('gridBtn');
         const debugBox = document.getElementById('debugBox');
 
         const inputModal = document.getElementById('inputModal');
@@ -245,9 +229,10 @@
         const errorOkBtn = document.getElementById('errorOkBtn');
 
         const gridModal = document.getElementById('gridModal');
-        const gridOptions = document.getElementById('gridOptions');
+        const inputRows = document.getElementById('inputRows');
+        const inputCols = document.getElementById('inputCols');
         const applyGridBtn = document.getElementById('applyGridBtn');
-        const cancelGridBtn = document.getElementById('cancelGridBtn');
+        const gridError = document.getElementById('gridError');
 
         function logDebug(msg) {
             debugBox.style.display = 'block';
@@ -274,7 +259,8 @@
         let cellValues = {}; 
         let activeCellIndex = -1; 
         let currentGridSignature = "";
-        let forcedGridSize = 6; // Принудительный размер сетки (по умолчанию 6)
+        let currentRows = 6;
+        let currentCols = 6;
 
         let scale = 1;
         let minScale = 0.1; 
@@ -297,7 +283,8 @@
                     height: imageHeight,
                     values: cellValues,
                     signature: currentGridSignature,
-                    forcedGridSize: forcedGridSize
+                    rows: currentRows,
+                    cols: currentCols
                 };
                 localStorage.setItem('kpAppState', JSON.stringify(state));
             } catch (e) {
@@ -313,7 +300,9 @@
                 const state = JSON.parse(saved);
                 if (!state.imageBase64) return false;
 
-                forcedGridSize = state.forcedGridSize || 6;
+                currentRows = state.rows || 6;
+                currentCols = state.cols || 6;
+                
                 originalImage = new Image();
                 originalImage.onload = () => {
                     imageWidth = state.width;
@@ -322,11 +311,10 @@
                     
                     startBtn.style.display = 'none';
                     micBtn.style.display = 'flex';
-                    gridBtn.style.display = 'flex';
                     canvas.width = window.innerWidth;
                     canvas.height = window.innerHeight;
                     
-                    findGrid();
+                    buildGrid(currentRows, currentCols);
                     
                     if (state.signature !== currentGridSignature) {
                         cellValues = {};
@@ -387,14 +375,35 @@
                     originalImage = new Image();
                     originalImage.onload = () => {
                         startBtn.style.display = 'none';
-                        micBtn.style.display = 'flex';
-                        gridBtn.style.display = 'flex';
+                        
+                        // Показываем модальное окно выбора сетки
+                        gridModal.style.display = 'flex';
+                        inputRows.value = 6;
+                        inputCols.value = 6;
+                        gridError.style.display = 'none';
+                        
                         canvas.width = window.innerWidth;
                         canvas.height = window.innerHeight;
                         
-                        findGrid();
-                        resetView(); 
-                        saveState(); 
+                        // Временно рисуем картинку без сетки
+                        ctx.fillStyle = '#222';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        
+                        // Центрируем для предпросмотра
+                        const cw = canvas.width;
+                        const ch = canvas.height;
+                        const scaleX = cw / imageWidth;
+                        const scaleY = ch / imageHeight;
+                        const tempScale = Math.min(scaleX, scaleY) * 0.9;
+                        translateX = (cw - imageWidth * tempScale) / 2;
+                        translateY = (ch - imageHeight * tempScale) / 2;
+                        scale = tempScale;
+                        
+                        ctx.save();
+                        ctx.translate(translateX, translateY);
+                        ctx.scale(scale, scale);
+                        ctx.drawImage(originalImage, 0, 0);
+                        ctx.restore();
                     };
                     originalImage.src = tempCanvas.toDataURL('image/jpeg', 0.9);
                 };
@@ -403,92 +412,50 @@
             reader.readAsDataURL(file);
         });
 
-        // --- ПОИСК СЕТКИ ---
-        function findGrid() {
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = imageWidth;
-            tempCanvas.height = imageHeight;
-            const tCtx = tempCanvas.getContext('2d');
-            tCtx.drawImage(originalImage, 0, 0);
+        // Построение сетки на основе введённых строк и столбцов
+        function buildGrid(rows, cols) {
+            currentRows = rows;
+            currentCols = cols;
             
-            const data = tCtx.getImageData(0, 0, imageWidth, imageHeight).data;
-
-            function isWhite(x, y) {
-                const i = (y * imageWidth + x) * 4;
-                return (data[i] > 250 && data[i+1] > 250 && data[i+2] > 250);
-            }
-
-            let vCandidates = [];
-            for (let x = 0; x < imageWidth; x++) {
-                let whitePixels = 0;
-                for (let y = 0; y < imageHeight; y++) {
-                    if (isWhite(x, y)) whitePixels++;
-                }
-                if (whitePixels > imageHeight * 0.95) vCandidates.push(x);
-            }
-
-            let hCandidates = [];
-            for (let y = 0; y < imageHeight; y++) {
-                let whitePixels = 0;
-                for (let x = 0; x < imageWidth; x++) {
-                    if (isWhite(x, y)) whitePixels++;
-                }
-                if (whitePixels > imageWidth * 0.95) hCandidates.push(y);
-            }
-
-            function getCenters(candidates) {
-                if (candidates.length === 0) return [];
-                let groups = [];
-                let currentGroup = [candidates[0]];
-                for (let i = 1; i < candidates.length; i++) {
-                    if (candidates[i] - candidates[i-1] <= 10) {
-                        currentGroup.push(candidates[i]);
-                    } else {
-                        groups.push(currentGroup);
-                        currentGroup = [candidates[i]];
-                    }
-                }
-                groups.push(currentGroup);
-                return groups.map(g => Math.round(g.reduce((a, b) => a + b, 0) / g.length));
-            }
-
-            let vLines = getCenters(vCandidates);
-            let hLines = getCenters(hCandidates);
-
-            logDebug(`Линий V:${vLines.length} H:${hLines.length}`);
-
-            // Если алгоритм нашел НЕ совпадающее количество линий с ожидаемым (forcedGridSize),
-            // или нашел больше 15 линий - используем принудительную сетку
-            if (vLines.length !== forcedGridSize - 1 || hLines.length !== forcedGridSize - 1 || vLines.length > 15) {
-                logDebug(`Использую принудительную сетку ${forcedGridSize}x${forcedGridSize}`);
-                vLines = [];
-                hLines = [];
-                for (let i = 1; i < forcedGridSize; i++) {
-                    vLines.push(Math.round((imageWidth / forcedGridSize) * i));
-                    hLines.push(Math.round((imageHeight / forcedGridSize) * i));
-                }
-            }
-
-            vLines.unshift(0); vLines.push(imageWidth);
-            hLines.unshift(0); hLines.push(imageHeight);
-
-            currentGridSignature = `${vLines.length}_${hLines.length}`;
-
             gridCells = [];
-            for (let row = 0; row < hLines.length - 1; row++) {
-                for (let col = 0; col < vLines.length - 1; col++) {
+            
+            const cellWidth = imageWidth / cols;
+            const cellHeight = imageHeight / rows;
+            
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
                     gridCells.push({
-                        x: vLines[col],
-                        y: hLines[row],
-                        w: vLines[col+1] - vLines[col],
-                        h: hLines[row+1] - hLines[row],
+                        x: col * cellWidth,
+                        y: row * cellHeight,
+                        w: cellWidth,
+                        h: cellHeight,
                         id: `${row}_${col}`
                     });
                 }
             }
             
-            logDebug(`Сетка: ${vLines.length-1} x ${hLines.length-1} (ячеек: ${gridCells.length})`);
+            currentGridSignature = `${rows}_${cols}`;
+            logDebug(`Сетка: ${rows} строк x ${cols} столбцов (${gridCells.length} ячеек)`);
         }
+
+        applyGridBtn.addEventListener('click', () => {
+            const rows = parseInt(inputRows.value);
+            const cols = parseInt(inputCols.value);
+            
+            if (isNaN(rows) || isNaN(cols) || rows < 1 || rows > 50 || cols < 1 || cols > 50) {
+                gridError.style.display = 'block';
+                return;
+            }
+            
+            gridError.style.display = 'none';
+            buildGrid(rows, cols);
+            
+            micBtn.style.display = 'flex';
+            gridModal.style.display = 'none';
+            
+            resetView();
+            saveState();
+        });
 
         function resetView() {
             const cw = canvas.width;
@@ -723,52 +690,6 @@
         confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.style.display = 'none'; });
         errorModal.addEventListener('click', (e) => { if (e.target === errorModal) errorModal.style.display = 'none'; });
         errorOkBtn.addEventListener('click', () => { errorModal.style.display = 'none'; });
-
-        // --- ВЫБОР РАЗМЕРА СЕТКИ ---
-        gridBtn.addEventListener('click', () => {
-            gridModal.style.display = 'flex';
-            // Подсвечиваем текущий выбор
-            document.querySelectorAll('#gridOptions button').forEach(btn => {
-                btn.classList.toggle('active', parseInt(btn.dataset.size) === forcedGridSize);
-            });
-        });
-
-        cancelGridBtn.addEventListener('click', () => {
-            gridModal.style.display = 'none';
-        });
-
-        applyGridBtn.addEventListener('click', () => {
-            const activeBtn = document.querySelector('#gridOptions button.active');
-            if (!activeBtn) return;
-            
-            const newSize = parseInt(activeBtn.dataset.size);
-            if (newSize === forcedGridSize) {
-                gridModal.style.display = 'none';
-                return;
-            }
-            
-            // Спрашиваем подтверждение, так как данные могут сброситься
-            if (Object.keys(cellValues).length > 0) {
-                if (!confirm("При смене размера сетки все введённые данные будут удалены. Продолжить?")) {
-                    return;
-                }
-            }
-            
-            forcedGridSize = newSize;
-            cellValues = {};
-            findGrid();
-            draw();
-            saveState();
-            gridModal.style.display = 'none';
-        });
-
-        // Обработка выбора в сетке
-        gridOptions.addEventListener('click', (e) => {
-            if (e.target.tagName === 'BUTTON') {
-                document.querySelectorAll('#gridOptions button').forEach(btn => btn.classList.remove('active'));
-                e.target.classList.add('active');
-            }
-        });
 
         // --- ГОЛОСОВОЙ ВВОД ---
         async function requestMicrophonePermission() {
