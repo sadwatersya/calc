@@ -113,7 +113,7 @@
             font-family: monospace;
             max-width: 80%;
             z-index: 200;
-            pointer-events: none; /* Чтобы не мешало нажатиям */
+            pointer-events: none;
             display: none;
         }
     </style>
@@ -127,7 +127,6 @@
 
     <button id="micBtn">🎤</button>
 
-    <!-- Окно отладки -->
     <div id="debugBox"></div>
 
     <div id="inputModal">
@@ -188,7 +187,6 @@
         const errorModalText = document.getElementById('errorModalText');
         const errorOkBtn = document.getElementById('errorOkBtn');
 
-        // Функция для вывода в отладочное окно
         function logDebug(msg) {
             debugBox.style.display = 'block';
             debugBox.innerHTML = msg;
@@ -338,6 +336,7 @@
             reader.readAsDataURL(file);
         });
 
+        // --- ИСПРАВЛЕННЫЙ АЛГОРИТМ ПОИСКА СЕТКИ ---
         function findGrid() {
             const tempCanvas = document.createElement('canvas');
             tempCanvas.width = imageWidth;
@@ -347,50 +346,67 @@
             
             const data = tCtx.getImageData(0, 0, imageWidth, imageHeight).data;
 
+            // Более строгий порог белого
             function isWhite(x, y) {
                 const i = (y * imageWidth + x) * 4;
-                return (data[i] > 240 && data[i+1] > 240 && data[i+2] > 240);
+                return (data[i] > 250 && data[i+1] > 250 && data[i+2] > 250);
             }
 
-            let vLines = [];
+            let vCandidates = [];
             for (let x = 0; x < imageWidth; x++) {
                 let whitePixels = 0;
                 for (let y = 0; y < imageHeight; y++) {
                     if (isWhite(x, y)) whitePixels++;
                 }
-                if (whitePixels > imageHeight * 0.8) vLines.push(x);
+                if (whitePixels > imageHeight * 0.95) vCandidates.push(x);
             }
 
-            let hLines = [];
+            let hCandidates = [];
             for (let y = 0; y < imageHeight; y++) {
                 let whitePixels = 0;
                 for (let x = 0; x < imageWidth; x++) {
                     if (isWhite(x, y)) whitePixels++;
                 }
-                if (whitePixels > imageWidth * 0.8) hLines.push(y);
+                if (whitePixels > imageWidth * 0.95) hCandidates.push(y);
             }
 
-            function filterLines(lines) {
-                if (lines.length === 0) return [];
-                let filtered = [lines[0]];
-                for (let i = 1; i < lines.length; i++) {
-                    if (lines[i] - filtered[filtered.length - 1] > 5) {
-                        filtered.push(lines[i]);
+            // Группируем близкие линии
+            function getCenters(candidates) {
+                if (candidates.length === 0) return [];
+                
+                let groups = [];
+                let currentGroup = [candidates[0]];
+                
+                for (let i = 1; i < candidates.length; i++) {
+                    if (candidates[i] - candidates[i-1] <= 10) {
+                        currentGroup.push(candidates[i]);
+                    } else {
+                        groups.push(currentGroup);
+                        currentGroup = [candidates[i]];
                     }
                 }
-                return filtered;
+                groups.push(currentGroup);
+                
+                return groups.map(g => Math.round(g.reduce((a, b) => a + b, 0) / g.length));
             }
 
-            vLines = filterLines(vLines);
-            hLines = filterLines(hLines);
+            let vLines = getCenters(vCandidates);
+            let hLines = getCenters(hCandidates);
 
+            logDebug(`Линий V:${vLines.length} H:${hLines.length}`);
+
+            // Защита от ложных срабатываний
+            if (vLines.length > 15) vLines = [];
+            if (hLines.length > 15) hLines = [];
+
+            // Если линии не найдены - используем сетку 6x6
             if (vLines.length < 2) {
                 vLines = [];
-                for (let i = 1; i < 6; i++) vLines.push((imageWidth / 6) * i);
+                for (let i = 1; i < 6; i++) vLines.push(Math.round((imageWidth / 6) * i));
             }
             if (hLines.length < 2) {
                 hLines = [];
-                for (let i = 1; i < 6; i++) hLines.push((imageHeight / 6) * i);
+                for (let i = 1; i < 6; i++) hLines.push(Math.round((imageHeight / 6) * i));
             }
 
             vLines.unshift(0); vLines.push(imageWidth);
@@ -411,7 +427,7 @@
                 }
             }
             
-            logDebug(`Сетка найдена: ${vLines.length-1} x ${hLines.length-1}`);
+            logDebug(`Сетка: ${vLines.length-1} x ${hLines.length-1} (ячеек: ${gridCells.length})`);
         }
 
         function resetView() {
@@ -460,12 +476,9 @@
             });
 
             ctx.restore();
-            
-            // Обновляем отладочную информацию
-            logDebug(`Отрисовано: ${drawnCount} чисел<br>Всего ячеек: ${gridCells.length}`);
         }
 
-        // --- Жесты (без изменений) ---
+        // --- Жесты ---
         canvas.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
                 startX = e.touches[0].clientX;
@@ -753,11 +766,9 @@
                     const targetCell = gridCells.find(c => c.id === targetCellId);
 
                     if (targetCell) {
-                        // Программно вызываем ручной ввод
                         activeCellIndex = gridCells.indexOf(targetCell);
                         kpInput.value = value;
                         
-                        // Имитируем нажатие кнопки ОК
                         setTimeout(() => {
                             submitBtn.click();
                             logDebug(`Вписано ${value} в ${targetCellId}`);
