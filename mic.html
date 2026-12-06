@@ -68,6 +68,7 @@
         }
 
         .modal-content h3 { margin: 0 0 15px 0; font-size: 18px; color: #333; }
+        .modal-content p { font-size: 14px; color: #555; margin-bottom: 20px; }
 
         .modal-content input {
             width: 90%; padding: 12px; font-size: 20px;
@@ -146,7 +147,7 @@
     <div id="confirmModal">
         <div class="modal-content">
             <h3>Уверены?</h3>
-            <p style="font-size: 14px; color: #555; margin-bottom: 20px;">Текущие данные будут удалены.</p>
+            <p>Текущие данные будут удалены.</p>
             <button id="confirmYesBtn" style="background-color: #f44336;">Да, загрузить</button>
             <button id="confirmNoBtn" style="background-color: #9e9e9e;">Отмена</button>
         </div>
@@ -156,7 +157,7 @@
     <div id="voiceCancelModal">
         <div class="modal-content">
             <h3>Слушаю...</h3>
-            <p style="font-size: 14px; color: #555; margin-bottom: 20px;">Назовите: Строка, Столбец, Номер</p>
+            <p>Назовите: Строка, Столбец, Номер</p>
             <button id="cancelVoiceBtn" class="pulse-btn">Отмена</button>
         </div>
     </div>
@@ -263,7 +264,7 @@
                     cellValues = state.values || {};
                     
                     startBtn.style.display = 'none';
-                    micBtn.style.display = 'flex'; // Показываем микрофон
+                    micBtn.style.display = 'flex';
                     canvas.width = window.innerWidth;
                     canvas.height = window.innerHeight;
                     
@@ -328,7 +329,7 @@
                     originalImage = new Image();
                     originalImage.onload = () => {
                         startBtn.style.display = 'none';
-                        micBtn.style.display = 'flex'; // Показываем микрофон
+                        micBtn.style.display = 'flex';
                         canvas.width = window.innerWidth;
                         canvas.height = window.innerHeight;
                         
@@ -654,10 +655,10 @@
         saveModal.addEventListener('click', (e) => { if (e.target === saveModal) saveModal.style.display = 'none'; });
         confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.style.display = 'none'; });
         errorModal.addEventListener('click', (e) => { if (e.target === errorModal) errorModal.style.display = 'none'; });
+        errorOkBtn.addEventListener('click', () => { errorModal.style.display = 'none'; });
 
         // --- ЛОГИКА ГОЛОСОВОГО ВВОДА ---
         
-        // Функция для форсирования разрешения микрофона
         async function requestMicrophonePermission() {
             try {
                 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -675,10 +676,8 @@
         micBtn.addEventListener('click', async () => {
             if (!recognition) return;
 
-            // Показываем окно отмены
             voiceCancelModal.style.display = 'flex';
             
-            // Запрашиваем разрешение
             const permission = await requestMicrophonePermission();
             if (!permission) {
                 voiceCancelModal.style.display = 'none';
@@ -698,7 +697,6 @@
             }
         });
 
-        // Отмена слушания
         cancelVoiceBtn.addEventListener('click', () => {
             if (recognition && isListening) {
                 recognition.abort();
@@ -712,7 +710,6 @@
             recognition.onresult = (event) => {
                 const transcript = event.results[0][0].transcript;
                 
-                // Парсинг чисел
                 const wordToNum = {
                     'ноль': 0, 'один': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4,
                     'пять': 5, 'шесть': 6, 'семь': 7, 'восемь': 8, 'девять': 9,
@@ -755,20 +752,15 @@
                 }
                 if (hasNum) numbers.push(currentNum);
 
-                // Если распознано ровно 3 числа
                 if (numbers.length === 3) {
-                    // Координаты: [Y (строка сверху вниз), X (столбец слева направо), Значение]
                     const row = numbers[0] - 1; 
                     const col = numbers[1] - 1;
                     const value = numbers[2].toString();
 
                     const targetCellId = `${row}_${col}`;
-                    
-                    // Ищем ячейку по ID
                     const targetCell = gridCells.find(c => c.id === targetCellId);
 
                     if (targetCell) {
-                        // Проверка на дубликат
                         const isDuplicate = Object.entries(cellValues).some(([key, val]) => 
                             val === value && key !== targetCellId
                         );
@@ -778,25 +770,25 @@
                             errorModalText.textContent = "ТАКОЕ КП УЖЕ УКАЗАНО";
                             errorModal.style.display = 'flex';
                         } else {
-                            // Успех
                             cellValues[targetCellId] = value;
                             voiceCancelModal.style.display = 'none';
-                            draw();
-                            saveState();
                             
-                            // Короткая вибрация
-                            if (navigator.vibrate) {
-                                navigator.vibrate(50);
-                            }
+                            // Принудительная перерисовка
+                            setTimeout(() => {
+                                draw();
+                                saveState();
+                            }, 10);
+                            
+                            try {
+                                if (navigator.vibrate) navigator.vibrate(50);
+                            } catch (e) {}
                         }
                     } else {
-                        // Координаты за пределами сетки
                         voiceCancelModal.style.display = 'none';
                         errorModalText.textContent = "ЯЧЕЙКА НЕ НАЙДЕНА (проверьте координаты)";
                         errorModal.style.display = 'flex';
                     }
                 } else {
-                    // Если не 3 числа - просто закрываем окно отмены
                     voiceCancelModal.style.display = 'none';
                 }
             };
@@ -804,7 +796,6 @@
             recognition.onend = () => {
                 isListening = false;
                 micBtn.classList.remove('listening');
-                // Если окно отмены все еще открыто (значит, числа не распознались или их меньше 3)
                 if (voiceCancelModal.style.display === 'flex') {
                     voiceCancelModal.style.display = 'none';
                 }
