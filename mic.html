@@ -19,7 +19,6 @@
             width: 100%; height: 100%;
         }
 
-        /* Кнопка загрузки */
         #startBtn {
             position: absolute; top: 50%; left: 50%;
             transform: translate(-50%, -50%);
@@ -31,7 +30,6 @@
         }
         #startBtn:active { background-color: #45a049; }
 
-        /* Кнопка микрофона (справа вверху) */
         #micBtn {
             position: absolute;
             top: 15px; right: 15px;
@@ -41,7 +39,7 @@
             color: white;
             border: none;
             font-size: 24px;
-            display: none; /* Скрыта до загрузки */
+            display: none; 
             justify-content: center;
             align-items: center;
             box-shadow: 0 4px 10px rgba(0,0,0,0.5);
@@ -53,7 +51,6 @@
         #micBtn:active { transform: scale(0.95); }
         #micBtn.listening { background-color: #f44336; }
 
-        /* Модальные окна */
         #inputModal, #saveModal, #confirmModal, #errorModal, #voiceCancelModal {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.6);
@@ -98,12 +95,8 @@
             width: 80%; max-width: 300px; text-align: center;
         }
 
-        /* Кнопка отмены голосового ввода */
-        #cancelVoiceBtn {
-            background-color: #f44336;
-        }
+        #cancelVoiceBtn { background-color: #f44336; }
 
-        /* Анимация пульсации для окна отмены */
         .pulse-btn {
             animation: pulse 1.5s infinite;
         }
@@ -112,7 +105,6 @@
             70% { box-shadow: 0 0 0 10px rgba(244, 67, 54, 0); }
             100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }
         }
-
     </style>
 </head>
 <body>
@@ -122,10 +114,8 @@
 
     <canvas id="mainCanvas"></canvas>
 
-    <!-- Кнопка микрофона -->
     <button id="micBtn">🎤</button>
 
-    <!-- Ввод КП (ручной) -->
     <div id="inputModal">
         <div class="modal-content">
             <h3>Номер КП</h3>
@@ -135,7 +125,6 @@
         </div>
     </div>
 
-    <!-- Меню сохранения -->
     <div id="saveModal">
         <div class="save-content">
             <button id="saveBtn">сохранить JPEG</button>
@@ -143,7 +132,6 @@
         </div>
     </div>
 
-    <!-- Подтверждение нового изображения -->
     <div id="confirmModal">
         <div class="modal-content">
             <h3>Уверены?</h3>
@@ -153,7 +141,6 @@
         </div>
     </div>
 
-    <!-- Окно отмены голосового ввода -->
     <div id="voiceCancelModal">
         <div class="modal-content">
             <h3>Слушаю...</h3>
@@ -162,7 +149,6 @@
         </div>
     </div>
 
-    <!-- Окно ошибки дубликата -->
     <div id="errorModal">
         <div class="modal-content">
             <h3 style="color: #d32f2f;">Ошибка</h3>
@@ -198,7 +184,6 @@
         const errorModalText = document.getElementById('errorModalText');
         const errorOkBtn = document.getElementById('errorOkBtn');
 
-        // --- ЛОГИКА ГОЛОСА ---
         let recognition = null;
         let isListening = false;
 
@@ -212,7 +197,6 @@
             micBtn.style.display = 'none';
         }
 
-        // --- ОСНОВНЫЕ ПЕРЕМЕННЫЕ ---
         let originalImage = null; 
         let imageWidth = 0, imageHeight = 0; 
         let gridCells = []; 
@@ -232,7 +216,6 @@
         let longPressStartX = 0, longPressStartY = 0;
         let touchMoved = false;
 
-        // --- СОХРАНЕНИЕ СОСТОЯНИЯ ---
         function saveState() {
             if (!originalImage) return;
             try {
@@ -291,7 +274,6 @@
             currentGridSignature = "";
         }
 
-        // --- ЗАГРУЗКА ФОТО ---
         startBtn.addEventListener('click', () => fileInput.click());
 
         fileInput.addEventListener('change', (e) => {
@@ -344,7 +326,6 @@
             reader.readAsDataURL(file);
         });
 
-        // --- ПОИСК СЕТКИ ---
         function findGrid() {
             const tempCanvas = document.createElement('canvas');
             tempCanvas.width = imageWidth;
@@ -465,7 +446,6 @@
             ctx.restore();
         }
 
-        // --- ЖЕСТЫ (Тач) ---
         canvas.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
                 startX = e.touches[0].clientX;
@@ -564,7 +544,6 @@
             }
         }
 
-        // --- РУЧНОЙ ВВОД ---
         submitBtn.addEventListener('click', () => {
             const val = kpInput.value.trim();
             if (!val) {
@@ -593,7 +572,6 @@
             if (e.key === 'Enter') submitBtn.click();
         });
 
-        // --- СОХРАНЕНИЕ JPEG ---
         saveBtn.addEventListener('click', () => {
             const tempCanvas = document.createElement('canvas');
             tempCanvas.width = imageWidth;
@@ -636,7 +614,6 @@
             saveModal.style.display = 'none';
         });
 
-        // --- НОВОЕ ИЗОБРАЖЕНИЕ ---
         newImageBtn.addEventListener('click', () => {
             saveModal.style.display = 'none';
             confirmModal.style.display = 'flex';
@@ -651,7 +628,6 @@
             confirmModal.style.display = 'none';
         });
 
-        // Закрытие по клику на фон
         saveModal.addEventListener('click', (e) => { if (e.target === saveModal) saveModal.style.display = 'none'; });
         confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.style.display = 'none'; });
         errorModal.addEventListener('click', (e) => { if (e.target === errorModal) errorModal.style.display = 'none'; });
@@ -761,28 +737,15 @@
                     const targetCell = gridCells.find(c => c.id === targetCellId);
 
                     if (targetCell) {
-                        const isDuplicate = Object.entries(cellValues).some(([key, val]) => 
-                            val === value && key !== targetCellId
-                        );
+                        // КОСТЫЛЬ: Программно вызываем ручной ввод
+                        activeCellIndex = gridCells.indexOf(targetCell);
+                        kpInput.value = value;
+                        
+                        // Имитируем нажатие кнопки ОК
+                        setTimeout(() => {
+                            submitBtn.click();
+                        }, 100);
 
-                        if (isDuplicate) {
-                            voiceCancelModal.style.display = 'none';
-                            errorModalText.textContent = "ТАКОЕ КП УЖЕ УКАЗАНО";
-                            errorModal.style.display = 'flex';
-                        } else {
-                            cellValues[targetCellId] = value;
-                            voiceCancelModal.style.display = 'none';
-                            
-                            // Принудительная перерисовка
-                            setTimeout(() => {
-                                draw();
-                                saveState();
-                            }, 10);
-                            
-                            try {
-                                if (navigator.vibrate) navigator.vibrate(50);
-                            } catch (e) {}
-                        }
                     } else {
                         voiceCancelModal.style.display = 'none';
                         errorModalText.textContent = "ЯЧЕЙКА НЕ НАЙДЕНА (проверьте координаты)";
@@ -814,7 +777,6 @@
             };
         }
 
-        // --- ИНИЦИАЛИЗАЦИЯ ---
         window.onload = () => {
             const hasSavedState = loadState();
             if (!hasSavedState) {
