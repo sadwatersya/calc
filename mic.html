@@ -101,8 +101,20 @@
             width: 80%; max-width: 300px; text-align: center;
         }
 
-        .pulse-btn {
-            animation: pulse 1.5s infinite;
+        /* Окно отладки */
+        #debugBox {
+            position: absolute;
+            bottom: 10px; left: 10px;
+            background: rgba(0,0,0,0.8);
+            color: #00FF00;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            font-family: monospace;
+            max-width: 80%;
+            z-index: 200;
+            pointer-events: none; /* Чтобы не мешало нажатиям */
+            display: none;
         }
     </style>
 </head>
@@ -114,6 +126,9 @@
     <canvas id="mainCanvas"></canvas>
 
     <button id="micBtn">🎤</button>
+
+    <!-- Окно отладки -->
+    <div id="debugBox"></div>
 
     <div id="inputModal">
         <div class="modal-content">
@@ -154,6 +169,7 @@
         const canvas = document.getElementById('mainCanvas');
         const ctx = canvas.getContext('2d');
         const micBtn = document.getElementById('micBtn');
+        const debugBox = document.getElementById('debugBox');
 
         const inputModal = document.getElementById('inputModal');
         const kpInput = document.getElementById('kpInput');
@@ -171,6 +187,13 @@
         const errorModal = document.getElementById('errorModal');
         const errorModalText = document.getElementById('errorModalText');
         const errorOkBtn = document.getElementById('errorOkBtn');
+
+        // Функция для вывода в отладочное окно
+        function logDebug(msg) {
+            debugBox.style.display = 'block';
+            debugBox.innerHTML = msg;
+            console.log(msg);
+        }
 
         let recognition = null;
         let isListening = false;
@@ -260,6 +283,7 @@
             localStorage.removeItem('kpAppState');
             cellValues = {};
             currentGridSignature = "";
+            debugBox.style.display = 'none';
         }
 
         startBtn.addEventListener('click', () => fileInput.click());
@@ -386,6 +410,8 @@
                     });
                 }
             }
+            
+            logDebug(`Сетка найдена: ${vLines.length-1} x ${hLines.length-1}`);
         }
 
         function resetView() {
@@ -402,9 +428,6 @@
         }
 
         function draw() {
-            // Отладочный вывод: проверяем, что данные есть
-            console.log("Отрисовка. Ячеек с данными:", Object.keys(cellValues).length);
-            
             ctx.fillStyle = '#222';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
@@ -418,10 +441,11 @@
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
+            let drawnCount = 0;
             gridCells.forEach(cell => {
                 const val = cellValues[cell.id];
                 if (val) {
-                    console.log("Рисую число:", val, "в ячейке", cell.id);
+                    drawnCount++;
                     const fontSize = Math.min(cell.w, cell.h) * 0.8;
                     ctx.font = `bold ${fontSize}px sans-serif`;
                     ctx.strokeStyle = 'rgba(0,0,0,0.5)';
@@ -436,6 +460,9 @@
             });
 
             ctx.restore();
+            
+            // Обновляем отладочную информацию
+            logDebug(`Отрисовано: ${drawnCount} чисел<br>Всего ячеек: ${gridCells.length}`);
         }
 
         // --- Жесты (без изменений) ---
@@ -645,7 +672,6 @@
         micBtn.addEventListener('click', async () => {
             if (!recognition) return;
             
-            // Если уже слушаем - останавливаем
             if (isListening) {
                 recognition.stop();
                 return;
@@ -662,6 +688,7 @@
                 recognition.start();
                 isListening = true;
                 micBtn.classList.add('listening');
+                logDebug("Слушаю...");
             } catch (e) {
                 console.error(e);
                 micBtn.classList.remove('listening');
@@ -671,7 +698,7 @@
         if (recognition) {
             recognition.onresult = (event) => {
                 const transcript = event.results[0][0].transcript;
-                console.log("Распознано:", transcript);
+                logDebug("Распознано: " + transcript);
                 
                 const wordToNum = {
                     'ноль': 0, 'один': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4,
@@ -715,7 +742,7 @@
                 }
                 if (hasNum) numbers.push(currentNum);
 
-                console.log("Найденные числа:", numbers);
+                logDebug("Числа: " + numbers.join(', '));
 
                 if (numbers.length === 3) {
                     const row = numbers[0] - 1; 
@@ -726,34 +753,36 @@
                     const targetCell = gridCells.find(c => c.id === targetCellId);
 
                     if (targetCell) {
-                        // КОСТЫЛЬ: Программно вызываем ручной ввод
+                        // Программно вызываем ручной ввод
                         activeCellIndex = gridCells.indexOf(targetCell);
                         kpInput.value = value;
-                        
-                        console.log("Открываю ручной ввод для ячейки", targetCellId, "значение", value);
                         
                         // Имитируем нажатие кнопки ОК
                         setTimeout(() => {
                             submitBtn.click();
+                            logDebug(`Вписано ${value} в ${targetCellId}`);
                         }, 100);
                     } else {
+                        logDebug(`Ячейка ${targetCellId} не найдена!`);
                         errorModalText.textContent = "ЯЧЕЙКА НЕ НАЙДЕНА (проверьте координаты)";
                         errorModal.style.display = 'flex';
                     }
                 } else {
-                    console.log("Не 3 числа, ничего не вводим");
+                    logDebug(`Нужно 3 числа, найдено ${numbers.length}`);
                 }
             };
 
             recognition.onend = () => {
                 isListening = false;
                 micBtn.classList.remove('listening');
+                logDebug("Слушание завершено");
             };
 
             recognition.onerror = (event) => {
                 console.error("Ошибка распознавания:", event.error);
                 isListening = false;
                 micBtn.classList.remove('listening');
+                logDebug("Ошибка: " + event.error);
                 
                 if (event.error === 'not-allowed') {
                     errorModalText.textContent = "ДОСТУП К МИКРОФОНУ ЗАПРЕЩЕН";
