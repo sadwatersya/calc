@@ -57,7 +57,6 @@
             100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }
         }
 
-        /* Модальные окна */
         #inputModal, #saveModal, #confirmModal, #errorModal, #gridModal {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0,0,0,0.6);
@@ -102,7 +101,6 @@
             width: 80%; max-width: 300px; text-align: center;
         }
 
-        /* Поля для сетки */
         .grid-input-row {
             display: flex;
             align-items: center;
@@ -120,22 +118,6 @@
             padding: 8px;
             font-size: 18px;
         }
-
-        /* Окно отладки */
-        #debugBox {
-            position: absolute;
-            bottom: 10px; left: 10px;
-            background: rgba(0,0,0,0.8);
-            color: #00FF00;
-            padding: 10px;
-            border-radius: 5px;
-            font-size: 12px;
-            font-family: monospace;
-            max-width: 80%;
-            z-index: 200;
-            pointer-events: none;
-            display: none;
-        }
     </style>
 </head>
 <body>
@@ -147,9 +129,6 @@
 
     <button id="micBtn">🎤</button>
 
-    <div id="debugBox"></div>
-
-    <!-- Модальное окно ввода КП -->
     <div id="inputModal">
         <div class="modal-content">
             <h3>Номер КП</h3>
@@ -159,7 +138,6 @@
         </div>
     </div>
 
-    <!-- Модальное окно сохранения -->
     <div id="saveModal">
         <div class="save-content">
             <button id="saveBtn">сохранить JPEG</button>
@@ -167,7 +145,6 @@
         </div>
     </div>
 
-    <!-- Модальное окно подтверждения -->
     <div id="confirmModal">
         <div class="modal-content">
             <h3>Уверены?</h3>
@@ -177,7 +154,6 @@
         </div>
     </div>
 
-    <!-- Модальное окно ошибки -->
     <div id="errorModal">
         <div class="modal-content">
             <h3 style="color: #d32f2f;">Ошибка</h3>
@@ -186,17 +162,16 @@
         </div>
     </div>
 
-    <!-- Модальное окно выбора сетки (появляется после загрузки) -->
     <div id="gridModal">
         <div class="modal-content">
             <h3>Размер сетки</h3>
             <div class="grid-input-row">
                 <label>Строк:</label>
-                <input type="number" id="inputRows" value="6" min="1" max="50">
+                <input type="number" id="inputRows" min="1" max="50" placeholder="">
             </div>
             <div class="grid-input-row">
                 <label>Столбцов:</label>
-                <input type="number" id="inputCols" value="6" min="1" max="50">
+                <input type="number" id="inputCols" min="1" max="50" placeholder="">
             </div>
             <div id="gridError" class="error-text" style="display:none;">Введите корректные числа</div>
             <button id="applyGridBtn">Построить</button>
@@ -209,7 +184,6 @@
         const canvas = document.getElementById('mainCanvas');
         const ctx = canvas.getContext('2d');
         const micBtn = document.getElementById('micBtn');
-        const debugBox = document.getElementById('debugBox');
 
         const inputModal = document.getElementById('inputModal');
         const kpInput = document.getElementById('kpInput');
@@ -233,12 +207,6 @@
         const inputCols = document.getElementById('inputCols');
         const applyGridBtn = document.getElementById('applyGridBtn');
         const gridError = document.getElementById('gridError');
-
-        function logDebug(msg) {
-            debugBox.style.display = 'block';
-            debugBox.innerHTML = msg;
-            console.log(msg);
-        }
 
         let recognition = null;
         let isListening = false;
@@ -335,7 +303,6 @@
             localStorage.removeItem('kpAppState');
             cellValues = {};
             currentGridSignature = "";
-            debugBox.style.display = 'none';
         }
 
         startBtn.addEventListener('click', () => fileInput.click());
@@ -376,20 +343,18 @@
                     originalImage.onload = () => {
                         startBtn.style.display = 'none';
                         
-                        // Показываем модальное окно выбора сетки
                         gridModal.style.display = 'flex';
-                        inputRows.value = 6;
-                        inputCols.value = 6;
+                        // Очищаем поля, чтобы не приходилось стирать
+                        inputRows.value = '';
+                        inputCols.value = '';
                         gridError.style.display = 'none';
                         
                         canvas.width = window.innerWidth;
                         canvas.height = window.innerHeight;
                         
-                        // Временно рисуем картинку без сетки
                         ctx.fillStyle = '#222';
                         ctx.fillRect(0, 0, canvas.width, canvas.height);
                         
-                        // Центрируем для предпросмотра
                         const cw = canvas.width;
                         const ch = canvas.height;
                         const scaleX = cw / imageWidth;
@@ -412,7 +377,6 @@
             reader.readAsDataURL(file);
         });
 
-        // Построение сетки на основе введённых строк и столбцов
         function buildGrid(rows, cols) {
             currentRows = rows;
             currentCols = cols;
@@ -435,7 +399,6 @@
             }
             
             currentGridSignature = `${rows}_${cols}`;
-            logDebug(`Сетка: ${rows} строк x ${cols} столбцов (${gridCells.length} ячеек)`);
         }
 
         applyGridBtn.addEventListener('click', () => {
@@ -503,7 +466,6 @@
             ctx.restore();
         }
 
-        // --- Жесты ---
         canvas.addEventListener('touchstart', (e) => {
             if (e.touches.length === 1) {
                 startX = e.touches[0].clientX;
@@ -725,7 +687,6 @@
                 recognition.start();
                 isListening = true;
                 micBtn.classList.add('listening');
-                logDebug("Слушаю...");
             } catch (e) {
                 console.error(e);
                 micBtn.classList.remove('listening');
@@ -735,7 +696,6 @@
         if (recognition) {
             recognition.onresult = (event) => {
                 const transcript = event.results[0][0].transcript;
-                logDebug("Распознано: " + transcript);
                 
                 const wordToNum = {
                     'ноль': 0, 'один': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4,
@@ -779,8 +739,6 @@
                 }
                 if (hasNum) numbers.push(currentNum);
 
-                logDebug("Числа: " + numbers.join(', '));
-
                 if (numbers.length === 3) {
                     const row = numbers[0] - 1; 
                     const col = numbers[1] - 1;
@@ -795,32 +753,34 @@
                         
                         setTimeout(() => {
                             submitBtn.click();
-                            logDebug(`Вписано ${value} в ${targetCellId}`);
                         }, 100);
                     } else {
-                        logDebug(`Ячейка ${targetCellId} не найдена!`);
-                        errorModalText.textContent = "ЯЧЕЙКА НЕ НАЙДЕНА (проверьте координаты)";
+                        // Ячейка не найдена
+                        errorModalText.textContent = "ОШИБКА. ПОВТОРИТЕ";
                         errorModal.style.display = 'flex';
                     }
                 } else {
-                    logDebug(`Нужно 3 числа, найдено ${numbers.length}`);
+                    // Не 3 числа
+                    errorModalText.textContent = "ОШИБКА. ПОВТОРИТЕ";
+                    errorModal.style.display = 'flex';
                 }
             };
 
             recognition.onend = () => {
                 isListening = false;
                 micBtn.classList.remove('listening');
-                logDebug("Слушание завершено");
             };
 
             recognition.onerror = (event) => {
                 console.error("Ошибка распознавания:", event.error);
                 isListening = false;
                 micBtn.classList.remove('listening');
-                logDebug("Ошибка: " + event.error);
                 
                 if (event.error === 'not-allowed') {
                     errorModalText.textContent = "ДОСТУП К МИКРОФОНУ ЗАПРЕЩЕН";
+                    errorModal.style.display = 'flex';
+                } else {
+                    errorModalText.textContent = "ОШИБКА. ПОВТОРИТЕ";
                     errorModal.style.display = 'flex';
                 }
             };
