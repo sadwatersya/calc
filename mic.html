@@ -3,115 +3,201 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Тест распознавания речи</title>
+    <title>Разметка КП</title>
     <style>
-        body {
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #222;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: #222;
-            color: white;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-            padding: 20px;
-            box-sizing: border-box;
-            text-align: center;
+            touch-action: none; 
         }
 
+        #mainCanvas {
+            display: block;
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+        }
+
+        /* Кнопка загрузки */
+        #startBtn {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 15px 30px; font-size: 18px;
+            background-color: #4CAF50; color: white;
+            border: none; border-radius: 8px;
+            cursor: pointer; z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        #startBtn:active { background-color: #45a049; }
+
+        /* Кнопка микрофона (справа вверху) */
         #micBtn {
-            width: 120px;
-            height: 120px;
+            position: absolute;
+            top: 15px; right: 15px;
+            width: 50px; height: 50px;
             border-radius: 50%;
             background-color: #4CAF50;
             color: white;
             border: none;
-            font-size: 50px;
-            cursor: pointer;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
+            font-size: 24px;
+            display: none; /* Скрыта до загрузки */
             justify-content: center;
-            margin-bottom: 30px;
-            user-select: none;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            cursor: pointer;
+            z-index: 50;
+            transition: background-color 0.3s;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #micBtn:active { transform: scale(0.95); }
+        #micBtn.listening { background-color: #f44336; }
+
+        /* Модальные окна */
+        #inputModal, #saveModal, #confirmModal, #errorModal, #voiceCancelModal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6);
+            display: none; justify-content: center; align-items: center;
+            z-index: 100;
         }
 
-        #micBtn:active { transform: scale(0.95); }
-        #micBtn.listening {
+        .modal-content {
+            background: white; padding: 20px; border-radius: 12px;
+            width: 80%; max-width: 300px; text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .modal-content h3 { margin: 0 0 15px 0; font-size: 18px; color: #333; }
+
+        .modal-content input {
+            width: 90%; padding: 12px; font-size: 20px;
+            text-align: center; border: 2px solid #ccc;
+            border-radius: 8px; margin-bottom: 15px;
+            outline: none;
+        }
+        .modal-content input:focus { border-color: #4CAF50; }
+
+        .modal-content button, .save-content button {
+            width: 100%; padding: 12px; font-size: 16px;
+            background-color: #4CAF50; color: white;
+            border: none; border-radius: 8px; cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        .save-content button { background-color: #2196F3; }
+        .save-content button.danger { background-color: #f44336; }
+
+        .error-text {
+            color: #d32f2f; font-size: 14px; margin-top: -10px;
+            margin-bottom: 10px; display: none; font-weight: bold;
+        }
+
+        .save-content {
+            background: white; padding: 20px; border-radius: 12px;
+            width: 80%; max-width: 300px; text-align: center;
+        }
+
+        /* Кнопка отмены голосового ввода */
+        #cancelVoiceBtn {
             background-color: #f44336;
+        }
+
+        /* Анимация пульсации для окна отмены */
+        .pulse-btn {
             animation: pulse 1.5s infinite;
         }
-
         @keyframes pulse {
             0% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0.7); }
-            70% { box-shadow: 0 0 0 20px rgba(244, 67, 54, 0); }
+            70% { box-shadow: 0 0 0 10px rgba(244, 67, 54, 0); }
             100% { box-shadow: 0 0 0 0 rgba(244, 67, 54, 0); }
         }
 
-        .result-box {
-            background: #333;
-            padding: 20px;
-            border-radius: 10px;
-            width: 100%;
-            max-width: 400px;
-            margin-bottom: 20px;
-            word-wrap: break-word;
-        }
-
-        .label {
-            font-size: 12px;
-            color: #aaa;
-            text-transform: uppercase;
-            margin-bottom: 5px;
-            letter-spacing: 1px;
-        }
-
-        #transcript {
-            font-size: 20px;
-            font-weight: bold;
-            min-height: 24px;
-            color: #fff;
-            margin-bottom: 15px;
-        }
-
-        #numbers {
-            font-size: 28px;
-            font-weight: bold;
-            color: #00FF00;
-            min-height: 34px;
-            letter-spacing: 2px;
-        }
-
-        #status {
-            font-size: 14px;
-            color: #FF9800;
-            height: 20px;
-            margin-top: 10px;
-        }
     </style>
 </head>
 <body>
 
+    <button id="startBtn">Загрузить таблицу</button>
+    <input type="file" id="fileInput" accept="image/*" style="display: none;">
+
+    <canvas id="mainCanvas"></canvas>
+
+    <!-- Кнопка микрофона -->
     <button id="micBtn">🎤</button>
 
-    <div class="result-box">
-        <div class="label">Распознанный текст:</div>
-        <div id="transcript">—</div>
-        
-        <div class="label">Найденные числа:</div>
-        <div id="numbers">—</div>
+    <!-- Ввод КП (ручной) -->
+    <div id="inputModal">
+        <div class="modal-content">
+            <h3>Номер КП</h3>
+            <input type="number" id="kpInput" pattern="[0-9]*" inputmode="numeric">
+            <div id="errorMsg" class="error-text">ТАКОЕ КП УЖЕ УКАЗАНО</div>
+            <button id="submitBtn">ОК</button>
+        </div>
     </div>
 
-    <div id="status">Нажмите на микрофон</div>
+    <!-- Меню сохранения -->
+    <div id="saveModal">
+        <div class="save-content">
+            <button id="saveBtn">сохранить JPEG</button>
+            <button id="newImageBtn" class="danger">новое изображение</button>
+        </div>
+    </div>
+
+    <!-- Подтверждение нового изображения -->
+    <div id="confirmModal">
+        <div class="modal-content">
+            <h3>Уверены?</h3>
+            <p style="font-size: 14px; color: #555; margin-bottom: 20px;">Текущие данные будут удалены.</p>
+            <button id="confirmYesBtn" style="background-color: #f44336;">Да, загрузить</button>
+            <button id="confirmNoBtn" style="background-color: #9e9e9e;">Отмена</button>
+        </div>
+    </div>
+
+    <!-- Окно отмены голосового ввода -->
+    <div id="voiceCancelModal">
+        <div class="modal-content">
+            <h3>Слушаю...</h3>
+            <p style="font-size: 14px; color: #555; margin-bottom: 20px;">Назовите: Строка, Столбец, Номер</p>
+            <button id="cancelVoiceBtn" class="pulse-btn">Отмена</button>
+        </div>
+    </div>
+
+    <!-- Окно ошибки дубликата -->
+    <div id="errorModal">
+        <div class="modal-content">
+            <h3 style="color: #d32f2f;">Ошибка</h3>
+            <p style="font-size: 16px; margin-bottom: 20px;" id="errorModalText">ТАКОЕ КП УЖЕ УКАЗАНО</p>
+            <button id="errorOkBtn" style="background-color: #9e9e9e;">ОК</button>
+        </div>
+    </div>
 
     <script>
+        const startBtn = document.getElementById('startBtn');
+        const fileInput = document.getElementById('fileInput');
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
         const micBtn = document.getElementById('micBtn');
-        const transcriptEl = document.getElementById('transcript');
-        const numbersEl = document.getElementById('numbers');
-        const statusEl = document.getElementById('status');
 
+        const inputModal = document.getElementById('inputModal');
+        const kpInput = document.getElementById('kpInput');
+        const submitBtn = document.getElementById('submitBtn');
+        const errorMsg = document.getElementById('errorMsg');
+        
+        const saveModal = document.getElementById('saveModal');
+        const saveBtn = document.getElementById('saveBtn');
+        const newImageBtn = document.getElementById('newImageBtn');
+        
+        const confirmModal = document.getElementById('confirmModal');
+        const confirmYesBtn = document.getElementById('confirmYesBtn');
+        const confirmNoBtn = document.getElementById('confirmNoBtn');
+
+        const voiceCancelModal = document.getElementById('voiceCancelModal');
+        const cancelVoiceBtn = document.getElementById('cancelVoiceBtn');
+
+        const errorModal = document.getElementById('errorModal');
+        const errorModalText = document.getElementById('errorModalText');
+        const errorOkBtn = document.getElementById('errorOkBtn');
+
+        // --- ЛОГИКА ГОЛОСА ---
         let recognition = null;
         let isListening = false;
 
@@ -123,53 +209,509 @@
             recognition.interimResults = false;
         } else {
             micBtn.style.display = 'none';
-            statusEl.textContent = "Ваш браузер не поддерживает распознавание речи.";
+        }
+
+        // --- ОСНОВНЫЕ ПЕРЕМЕННЫЕ ---
+        let originalImage = null; 
+        let imageWidth = 0, imageHeight = 0; 
+        let gridCells = []; 
+        let cellValues = {}; 
+        let activeCellIndex = -1; 
+        let currentGridSignature = "";
+
+        let scale = 1;
+        let minScale = 0.1; 
+        let translateX = 0, translateY = 0;
+        let startX = 0, startY = 0;
+        let isDragging = false;
+        let initialPinchDistance = 0;
+        let initialScale = 1;
+
+        let longPressTimer;
+        let longPressStartX = 0, longPressStartY = 0;
+        let touchMoved = false;
+
+        // --- СОХРАНЕНИЕ СОСТОЯНИЯ ---
+        function saveState() {
+            if (!originalImage) return;
+            try {
+                const state = {
+                    imageBase64: originalImage.src,
+                    width: imageWidth,
+                    height: imageHeight,
+                    values: cellValues,
+                    signature: currentGridSignature
+                };
+                localStorage.setItem('kpAppState', JSON.stringify(state));
+            } catch (e) {
+                console.warn("Ошибка сохранения памяти", e);
+            }
+        }
+
+        function loadState() {
+            const saved = localStorage.getItem('kpAppState');
+            if (!saved) return false;
+
+            try {
+                const state = JSON.parse(saved);
+                if (!state.imageBase64) return false;
+
+                originalImage = new Image();
+                originalImage.onload = () => {
+                    imageWidth = state.width;
+                    imageHeight = state.height;
+                    cellValues = state.values || {};
+                    
+                    startBtn.style.display = 'none';
+                    micBtn.style.display = 'flex'; // Показываем микрофон
+                    canvas.width = window.innerWidth;
+                    canvas.height = window.innerHeight;
+                    
+                    findGrid();
+                    
+                    if (state.signature !== currentGridSignature) {
+                        cellValues = {};
+                        saveState();
+                    }
+
+                    resetView();
+                };
+                originalImage.src = state.imageBase64;
+                return true;
+            } catch (e) {
+                console.error("Ошибка чтения", e);
+                return false;
+            }
+        }
+
+        function clearState() {
+            localStorage.removeItem('kpAppState');
+            cellValues = {};
+            currentGridSignature = "";
+        }
+
+        // --- ЗАГРУЗКА ФОТО ---
+        startBtn.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            clearState(); 
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxSize = 4096;
+                    let w = img.width;
+                    let h = img.height;
+
+                    if (w > maxSize || h > maxSize) {
+                        if (w > h) {
+                            h = Math.round((h * maxSize) / w);
+                            w = maxSize;
+                        } else {
+                            w = Math.round((w * maxSize) / h);
+                            h = maxSize;
+                        }
+                    }
+
+                    imageWidth = w;
+                    imageHeight = h;
+
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = w;
+                    tempCanvas.height = h;
+                    tempCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+                    originalImage = new Image();
+                    originalImage.onload = () => {
+                        startBtn.style.display = 'none';
+                        micBtn.style.display = 'flex'; // Показываем микрофон
+                        canvas.width = window.innerWidth;
+                        canvas.height = window.innerHeight;
+                        
+                        findGrid();
+                        resetView(); 
+                        saveState(); 
+                    };
+                    originalImage.src = tempCanvas.toDataURL('image/jpeg', 0.9);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // --- ПОИСК СЕТКИ ---
+        function findGrid() {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = imageWidth;
+            tempCanvas.height = imageHeight;
+            const tCtx = tempCanvas.getContext('2d');
+            tCtx.drawImage(originalImage, 0, 0);
+            
+            const data = tCtx.getImageData(0, 0, imageWidth, imageHeight).data;
+
+            function isWhite(x, y) {
+                const i = (y * imageWidth + x) * 4;
+                return (data[i] > 240 && data[i+1] > 240 && data[i+2] > 240);
+            }
+
+            let vLines = [];
+            for (let x = 0; x < imageWidth; x++) {
+                let whitePixels = 0;
+                for (let y = 0; y < imageHeight; y++) {
+                    if (isWhite(x, y)) whitePixels++;
+                }
+                if (whitePixels > imageHeight * 0.8) vLines.push(x);
+            }
+
+            let hLines = [];
+            for (let y = 0; y < imageHeight; y++) {
+                let whitePixels = 0;
+                for (let x = 0; x < imageWidth; x++) {
+                    if (isWhite(x, y)) whitePixels++;
+                }
+                if (whitePixels > imageWidth * 0.8) hLines.push(y);
+            }
+
+            function filterLines(lines) {
+                if (lines.length === 0) return [];
+                let filtered = [lines[0]];
+                for (let i = 1; i < lines.length; i++) {
+                    if (lines[i] - filtered[filtered.length - 1] > 5) {
+                        filtered.push(lines[i]);
+                    }
+                }
+                return filtered;
+            }
+
+            vLines = filterLines(vLines);
+            hLines = filterLines(hLines);
+
+            if (vLines.length < 2) {
+                vLines = [];
+                for (let i = 1; i < 6; i++) vLines.push((imageWidth / 6) * i);
+            }
+            if (hLines.length < 2) {
+                hLines = [];
+                for (let i = 1; i < 6; i++) hLines.push((imageHeight / 6) * i);
+            }
+
+            vLines.unshift(0); vLines.push(imageWidth);
+            hLines.unshift(0); hLines.push(imageHeight);
+
+            currentGridSignature = `${vLines.length}_${hLines.length}`;
+
+            gridCells = [];
+            for (let row = 0; row < hLines.length - 1; row++) {
+                for (let col = 0; col < vLines.length - 1; col++) {
+                    gridCells.push({
+                        x: vLines[col],
+                        y: hLines[row],
+                        w: vLines[col+1] - vLines[col],
+                        h: hLines[row+1] - hLines[row],
+                        id: `${row}_${col}`
+                    });
+                }
+            }
+        }
+
+        function resetView() {
+            const cw = canvas.width;
+            const ch = canvas.height;
+            const scaleX = cw / imageWidth;
+            const scaleY = ch / imageHeight;
+            minScale = Math.min(scaleX, scaleY) * 0.9; 
+            
+            scale = minScale;
+            translateX = (cw - imageWidth * scale) / 2;
+            translateY = (ch - imageHeight * scale) / 2;
+            draw();
+        }
+
+        function draw() {
+            ctx.fillStyle = '#222';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(translateX, translateY);
+            ctx.scale(scale, scale);
+
+            ctx.drawImage(originalImage, 0, 0);
+
+            ctx.fillStyle = '#00FF00';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            gridCells.forEach(cell => {
+                const val = cellValues[cell.id];
+                if (val) {
+                    const fontSize = Math.min(cell.w, cell.h) * 0.8;
+                    ctx.font = `bold ${fontSize}px sans-serif`;
+                    ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+                    ctx.lineWidth = fontSize * 0.05;
+                    
+                    const centerX = cell.x + cell.w / 2;
+                    const centerY = cell.y + cell.h / 2;
+                    
+                    ctx.strokeText(val, centerX, centerY);
+                    ctx.fillText(val, centerX, centerY);
+                }
+            });
+
+            ctx.restore();
+        }
+
+        // --- ЖЕСТЫ (Тач) ---
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                isDragging = true;
+                touchMoved = false;
+                
+                clearTimeout(longPressTimer);
+                longPressStartX = startX;
+                longPressStartY = startY;
+                
+                longPressTimer = setTimeout(() => {
+                    if (!touchMoved) {
+                        handleLongPress(longPressStartX, longPressStartY, 300);
+                        longPressTimer = setTimeout(() => {
+                            if (!touchMoved) {
+                                handleLongPress(longPressStartX, longPressStartY, 1500);
+                            }
+                        }, 1200);
+                    }
+                }, 300);
+
+            } else if (e.touches.length === 2) {
+                clearTimeout(longPressTimer);
+                isDragging = false;
+                initialPinchDistance = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                initialScale = scale;
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (e.touches.length === 1 && isDragging) {
+                const dx = e.touches[0].clientX - startX;
+                const dy = e.touches[0].clientY - startY;
+                
+                if (Math.hypot(dx, dy) > 10) {
+                    touchMoved = true;
+                    clearTimeout(longPressTimer);
+                }
+
+                translateX += dx;
+                translateY += dy;
+                startX = e.touches[0].clientX;
+                startY = e.touches[0].clientY;
+                draw();
+
+            } else if (e.touches.length === 2) {
+                const dist = Math.hypot(
+                    e.touches[0].clientX - e.touches[1].clientX,
+                    e.touches[0].clientY - e.touches[1].clientY
+                );
+                const newScale = initialScale * (dist / initialPinchDistance);
+                
+                if (newScale > minScale * 0.5 && newScale < 10) {
+                    const centerX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+                    const centerY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+                    
+                    translateX = centerX - (centerX - translateX) * (newScale / scale);
+                    translateY = centerY - (centerY - translateY) * (newScale / scale);
+                    scale = newScale;
+                    draw();
+                }
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            clearTimeout(longPressTimer);
+            isDragging = false;
+        });
+
+        function handleLongPress(clientX, clientY, duration) {
+            if (inputModal.style.display === 'flex' || saveModal.style.display === 'flex' || confirmModal.style.display === 'flex' || voiceCancelModal.style.display === 'flex' || errorModal.style.display === 'flex') return;
+
+            const imgX = (clientX - translateX) / scale;
+            const imgY = (clientY - translateY) / scale;
+
+            if (duration === 300) {
+                const clickedCellIndex = gridCells.findIndex(cell => 
+                    imgX >= cell.x && imgX <= cell.x + cell.w &&
+                    imgY >= cell.y && imgY <= cell.y + cell.h
+                );
+
+                if (clickedCellIndex !== -1) {
+                    activeCellIndex = clickedCellIndex;
+                    kpInput.value = cellValues[gridCells[activeCellIndex].id] || '';
+                    errorMsg.style.display = 'none';
+                    inputModal.style.display = 'flex';
+                    setTimeout(() => kpInput.focus(), 100);
+                }
+            } else if (duration === 1500) {
+                saveModal.style.display = 'flex';
+            }
+        }
+
+        // --- РУЧНОЙ ВВОД ---
+        submitBtn.addEventListener('click', () => {
+            const val = kpInput.value.trim();
+            if (!val) {
+                inputModal.style.display = 'none';
+                return;
+            }
+
+            const isDuplicate = Object.entries(cellValues).some(([key, value]) => 
+                value === val && key !== gridCells[activeCellIndex].id
+            );
+
+            if (isDuplicate) {
+                errorMsg.style.display = 'block';
+                kpInput.value = '';
+                kpInput.focus();
+                return;
+            }
+
+            cellValues[gridCells[activeCellIndex].id] = val;
+            draw();
+            saveState(); 
+            inputModal.style.display = 'none';
+        });
+
+        kpInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') submitBtn.click();
+        });
+
+        // --- СОХРАНЕНИЕ JPEG ---
+        saveBtn.addEventListener('click', () => {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = imageWidth;
+            tempCanvas.height = imageHeight;
+            const tempCtx = tempCanvas.getContext('2d');
+            
+            tempCtx.drawImage(originalImage, 0, 0);
+            
+            tempCtx.fillStyle = '#00FF00';
+            tempCtx.textAlign = 'center';
+            tempCtx.textBaseline = 'middle';
+
+            gridCells.forEach(cell => {
+                const val = cellValues[cell.id];
+                if (val) {
+                    const fontSize = Math.min(cell.w, cell.h) * 0.8;
+                    tempCtx.font = `bold ${fontSize}px sans-serif`;
+                    tempCtx.strokeStyle = 'rgba(0,0,0,0.5)';
+                    tempCtx.lineWidth = fontSize * 0.05;
+                    
+                    const centerX = cell.x + cell.w / 2;
+                    const centerY = cell.y + cell.h / 2;
+                    
+                    tempCtx.strokeText(val, centerX, centerY);
+                    tempCtx.fillText(val, centerX, centerY);
+                }
+            });
+
+            tempCanvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.download = `KP_Table_${Date.now()}.jpg`;
+                link.href = url;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                setTimeout(() => URL.revokeObjectURL(url), 100);
+            }, 'image/jpeg', 0.85);
+
+            saveModal.style.display = 'none';
+        });
+
+        // --- НОВОЕ ИЗОБРАЖЕНИЕ ---
+        newImageBtn.addEventListener('click', () => {
+            saveModal.style.display = 'none';
+            confirmModal.style.display = 'flex';
+        });
+
+        confirmYesBtn.addEventListener('click', () => {
+            confirmModal.style.display = 'none';
+            fileInput.click(); 
+        });
+
+        confirmNoBtn.addEventListener('click', () => {
+            confirmModal.style.display = 'none';
+        });
+
+        // Закрытие по клику на фон
+        saveModal.addEventListener('click', (e) => { if (e.target === saveModal) saveModal.style.display = 'none'; });
+        confirmModal.addEventListener('click', (e) => { if (e.target === confirmModal) confirmModal.style.display = 'none'; });
+        errorModal.addEventListener('click', (e) => { if (e.target === errorModal) errorModal.style.display = 'none'; });
+
+        // --- ЛОГИКА ГОЛОСОВОГО ВВОДА ---
+        
+        // Функция для форсирования разрешения микрофона
+        async function requestMicrophonePermission() {
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    stream.getTracks().forEach(track => track.stop());
+                    return true;
+                }
+            } catch (err) {
+                console.error("Ошибка разрешения:", err);
+                return false;
+            }
+            return false;
         }
 
         micBtn.addEventListener('click', async () => {
             if (!recognition) return;
 
-            if (isListening) {
-                recognition.stop();
+            // Показываем окно отмены
+            voiceCancelModal.style.display = 'flex';
+            
+            // Запрашиваем разрешение
+            const permission = await requestMicrophonePermission();
+            if (!permission) {
+                voiceCancelModal.style.display = 'none';
+                errorModalText.textContent = "НЕТ ДОСТУПА К МИКРОФОНУ";
+                errorModal.style.display = 'flex';
                 return;
             }
 
-            transcriptEl.textContent = "Слушаю...";
-            numbersEl.textContent = "—";
-            statusEl.textContent = "Запрос доступа к микрофону...";
-
-            // 1. Принудительно запрашиваем доступ к микрофону
-            try {
-                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                    statusEl.textContent = "Ожидание разрешения...";
-                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    // Если доступ дали, сразу отключаем поток, он нам не нужен (нужен только для разрешения)
-                    stream.getTracks().forEach(track => track.stop());
-                    statusEl.textContent = "Микрофон разрешен. Говорите...";
-                }
-            } catch (err) {
-                console.error("Ошибка getUserMedia:", err);
-                statusEl.textContent = "ОШИБКА: Разрешение на микрофон не получено (" + err.name + ")";
-                return; // Прерываем, если не дали доступ
-            }
-
-            // 2. Запускаем распознавание
             try {
                 recognition.start();
                 isListening = true;
                 micBtn.classList.add('listening');
             } catch (e) {
                 console.error(e);
-                statusEl.textContent = "Ошибка запуска распознавания: " + e.message;
+                voiceCancelModal.style.display = 'none';
+                micBtn.classList.remove('listening');
             }
+        });
+
+        // Отмена слушания
+        cancelVoiceBtn.addEventListener('click', () => {
+            if (recognition && isListening) {
+                recognition.abort();
+            }
+            isListening = false;
+            micBtn.classList.remove('listening');
+            voiceCancelModal.style.display = 'none';
         });
 
         if (recognition) {
             recognition.onresult = (event) => {
                 const transcript = event.results[0][0].transcript;
-                transcriptEl.textContent = transcript;
-                statusEl.textContent = "Готово";
-
+                
                 // Парсинг чисел
                 const wordToNum = {
                     'ноль': 0, 'один': 1, 'одна': 1, 'два': 2, 'две': 2, 'три': 3, 'четыре': 4,
@@ -213,18 +755,58 @@
                 }
                 if (hasNum) numbers.push(currentNum);
 
-                if (numbers.length > 0) {
-                    numbersEl.textContent = numbers.join(' | ');
+                // Если распознано ровно 3 числа
+                if (numbers.length === 3) {
+                    // Координаты: [Y (строка сверху вниз), X (столбец слева направо), Значение]
+                    const row = numbers[0] - 1; 
+                    const col = numbers[1] - 1;
+                    const value = numbers[2].toString();
+
+                    const targetCellId = `${row}_${col}`;
+                    
+                    // Ищем ячейку по ID
+                    const targetCell = gridCells.find(c => c.id === targetCellId);
+
+                    if (targetCell) {
+                        // Проверка на дубликат
+                        const isDuplicate = Object.entries(cellValues).some(([key, val]) => 
+                            val === value && key !== targetCellId
+                        );
+
+                        if (isDuplicate) {
+                            voiceCancelModal.style.display = 'none';
+                            errorModalText.textContent = "ТАКОЕ КП УЖЕ УКАЗАНО";
+                            errorModal.style.display = 'flex';
+                        } else {
+                            // Успех
+                            cellValues[targetCellId] = value;
+                            voiceCancelModal.style.display = 'none';
+                            draw();
+                            saveState();
+                            
+                            // Короткая вибрация
+                            if (navigator.vibrate) {
+                                navigator.vibrate(50);
+                            }
+                        }
+                    } else {
+                        // Координаты за пределами сетки
+                        voiceCancelModal.style.display = 'none';
+                        errorModalText.textContent = "ЯЧЕЙКА НЕ НАЙДЕНА (проверьте координаты)";
+                        errorModal.style.display = 'flex';
+                    }
                 } else {
-                    numbersEl.textContent = "Числа не найдены";
+                    // Если не 3 числа - просто закрываем окно отмены
+                    voiceCancelModal.style.display = 'none';
                 }
             };
 
             recognition.onend = () => {
                 isListening = false;
                 micBtn.classList.remove('listening');
-                if (statusEl.textContent === "Микрофон разрешен. Говорите...") {
-                    statusEl.textContent = "Ничего не услышано";
+                // Если окно отмены все еще открыто (значит, числа не распознались или их меньше 3)
+                if (voiceCancelModal.style.display === 'flex') {
+                    voiceCancelModal.style.display = 'none';
                 }
             };
 
@@ -232,9 +814,23 @@
                 console.error("Ошибка распознавания:", event.error);
                 isListening = false;
                 micBtn.classList.remove('listening');
-                statusEl.textContent = "Ошибка API: " + event.error;
+                voiceCancelModal.style.display = 'none';
+                
+                if (event.error === 'not-allowed') {
+                    errorModalText.textContent = "ДОСТУП К МИКРОФОНУ ЗАПРЕЩЕН";
+                    errorModal.style.display = 'flex';
+                }
             };
         }
+
+        // --- ИНИЦИАЛИЗАЦИЯ ---
+        window.onload = () => {
+            const hasSavedState = loadState();
+            if (!hasSavedState) {
+                startBtn.style.display = 'block';
+            }
+        };
+
     </script>
 </body>
 </html>
